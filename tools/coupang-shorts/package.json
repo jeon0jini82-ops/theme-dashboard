@@ -1,0 +1,9 @@
+{
+  "private": true,
+  "description": "motion.py가 쓰는 렌더 도구",
+  "engines": { "node": ">=22.19.0" },
+  "dependencies": {
+    "gsap": "3.15.0",
+    "hyperframes": "0.10.63"
+  }
+}

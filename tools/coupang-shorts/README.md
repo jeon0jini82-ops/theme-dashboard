@@ -44,3 +44,14 @@ python make_short.py sample.json --out output
 - YouTube '유료 프로모션 포함' 체크
 - 고정 댓글 붙여넣고 고정
 - 상품 이미지는 쿠팡 상품 상세 이미지만 사용. 타인 후기 사진, 로고 편집은 금지
+
+## 모션그래픽 버전 (HyperFrames)
+
+같은 JSON으로 움직이는 화면의 영상을 만듭니다. Node.js 22.19 이상, ffmpeg, Chrome이 필요합니다.
+
+```
+npm install
+python motion.py products.json --out output/motion
+```
+
+[HyperFrames](https://github.com/heygen-com/hyperframes)(Apache-2.0)와 GSAP(자체 무료 라이선스)를 씁니다. 원격 통계 전송은 끄고 실행합니다.

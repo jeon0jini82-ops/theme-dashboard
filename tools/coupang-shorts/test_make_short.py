@@ -69,3 +69,12 @@ def test_render(tmp_path, layout):
     assert {s["codec_name"] for s in info["streams"]} == {"h264", "aac"}
     assert (info["streams"][0]["width"], info["streams"][0]["height"]) == (1080, 1920)
     assert 15 < float(info["format"]["duration"]) <= 60
+
+
+def test_motion_page_has_disclosure_and_timing(tmp_path):
+    import motion
+    data = dict(SAMPLE, cautions=["환기 확인"])
+    assert motion.split_row("규격(1×20m) — 약 895원/㎡", 0) == ("규격", "1×20m · 약 895원/㎡")
+    page, total, marks = motion.build_html(data, tmp_path, tmp_path)
+    assert m.DISCLOSURE in page and 'data-composition-id="main"' in page
+    assert total == 3 + 6 * 3 + 5 + 4 and len(marks) == 6
