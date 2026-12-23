@@ -1,6 +1,6 @@
 """'사도될까?' 비교·랭킹 쇼츠 생성기: 상품 JSON → 1080x1920 MP4 + 설명란 + 고정댓글.
 
-  python make_short.py products.json --out 결과폴더 [--layout ranking|compare|checklist] [--music bgm.mp3]
+  python make_short.py products.json --out 결과폴더 [--layout ranking|compare|checklist|place] [--music bgm.mp3]
 """
 import argparse
 import array
@@ -30,7 +30,9 @@ W, H, FPS = 1080, 1920, 30
 # 쇼츠 화면 버튼·설명에 가려지지 않는 영역
 LEFT, RIGHT, BOTTOM = 70, 940, 1520
 NAVY, IVORY, ACCENT, INK, MUTED, WHITE = "#16283f", "#f6f1e4", "#d98e2b", "#1d2430", "#6b7280", "#ffffff"
-LAYOUTS = ("ranking", "compare", "checklist")
+AUTO_LAYOUTS = ("ranking", "compare", "checklist")
+LAYOUTS = AUTO_LAYOUTS + ("place",)  # place: 막는 자리·용도별 처방(순위 없음)
+SPOTS = ("gap", "all", "glass")
 MAX_SECONDS = 60
 
 
@@ -115,7 +117,7 @@ def pick_layout(data):
     if data.get("layout"):
         return data["layout"]
     seed = data["hook"] + "".join(p["name"] for p in data["products"])
-    return LAYOUTS[hashlib.sha256(seed.encode()).digest()[0] % len(LAYOUTS)]
+    return AUTO_LAYOUTS[hashlib.sha256(seed.encode()).digest()[0] % len(AUTO_LAYOUTS)]
 
 
 def base(data, dark=False):
@@ -144,12 +146,37 @@ def paste_image(im, path, box):
 
 
 def price_line(data, p):
-    return f"{p['price']:,}원 · {data['checked_date']} 기준" if isinstance(p["price"], int) else f"{p['price']} · {data['checked_date']} 기준"
+    price = f"{p['price']:,}원" if isinstance(p["price"], int) else p["price"]
+    return f"{price} · {data['checked_date']} 확인, 변동 가능"
+
+
+def window_graphic(im, box, spot):
+    """상품 이미지가 없을 때 쓰는 자체 그래픽: 창문에서 어느 자리를 다루는지."""
+    d = ImageDraw.Draw(im)
+    d.rounded_rectangle(box, 30, fill=WHITE)
+    x0, y0, x1, y1 = box
+    cx, top, bottom = (x0 + x1) // 2, y0 + 45, y1 - 45
+    left, right = cx - 220, cx + 220
+    d.rectangle((left, top, right, bottom), fill="#dcebf5", outline=NAVY, width=18)
+    d.line((cx, top, cx, bottom), fill=NAVY, width=14)
+    if spot == "gap":
+        for line in ((left, top, right, top), (left, bottom, right, bottom), (left, top, left, bottom),
+                     (right, top, right, bottom), (cx, top, cx, bottom)):
+            d.line(line, fill=ACCENT, width=16)
+    elif spot == "all":
+        d.rectangle((left - 26, top - 22, right + 26, bottom + 22), outline=ACCENT, width=16)
+        for x in range(left - 10, right - 40, 70):
+            d.line((x, bottom + 10, x + 90, top - 10), fill=ACCENT, width=4)
+    else:
+        for x in range(left + 40, right - 20, 52):
+            for y in range(top + 44, bottom - 20, 52):
+                if abs(x - cx) > 24:
+                    d.ellipse((x - 14, y - 14, x + 14, y + 14), outline=ACCENT, width=5)
 
 
 def hook_slide(data, layout):
     im, d = base(data, dark=True)
-    tag = {"ranking": f"TOP {len(data['products'])} 비교", "compare": "한눈 비교표", "checklist": "사기 전 체크"}[layout]
+    tag = {"ranking": f"TOP {len(data['products'])} 비교", "compare": "한눈 비교표", "checklist": "사기 전 체크", "place": "새는 자리별 비교"}[layout]
     d.text((LEFT, 560), tag, font=font(58, "Bold"), fill=ACCENT)
     text_block(d, LEFT, 660, data["hook"], 110, RIGHT - LEFT, IVORY, "Black", 4)
     text_block(d, LEFT, 1300, "사기 전에, 한 번 더 비교", 48, RIGHT - LEFT, IVORY, "Medium", 1)
@@ -157,20 +184,27 @@ def hook_slide(data, layout):
 
 
 def product_slide(data, p, base_dir, badge):
-    im, d = base(data)
-    d.rounded_rectangle((LEFT, 370, LEFT + 30 + d.textlength(badge, font=font(44, "Bold")) + 30, 446), 20, fill=NAVY)
-    d.text((LEFT + 30, 378), badge, font=font(44, "Bold"), fill=IVORY)
-    paste_image(im, base_dir / p["image"] if p.get("image") else None, (LEFT, 470, RIGHT, 940))
-    y = text_block(d, LEFT, 965, p["name"], 58, RIGHT - LEFT, INK, "Bold", 2)
-    d.text((LEFT, y + 4), price_line(data, p), font=font(40, "Medium"), fill=ACCENT)
-    y += 78
-    for mark, items, color in (("장점", p["pros"], "#1f7a5c"), ("단점", p["cons"], "#b4432f")):
-        for item in items:
-            d.text((LEFT, y), mark, font=font(38, "Bold"), fill=color)
-            y = text_block(d, LEFT + 100, y, item, 38, RIGHT - LEFT - 100, INK, "Regular", 2) + 4
-    if y > BOTTOM:
-        raise ValueError(f"'{p['name']}' 설명이 화면을 넘칩니다. 장단점을 줄여 주세요.")
-    return im
+    """장단점이 화면에 다 들어갈 때까지 글자를 줄인다."""
+    for size in range(40, 29, -2):
+        im, d = base(data)
+        bf = font(44, "Bold")
+        d.rounded_rectangle((LEFT, 362, LEFT + d.textlength(badge, font=bf) + 60, 438), 20, fill=NAVY)
+        d.text((LEFT + 30, 370), badge, font=bf, fill=IVORY)
+        box = (LEFT, 458, RIGHT, 818)
+        if p.get("image"):
+            paste_image(im, base_dir / p["image"], box)
+        elif p.get("spot") in SPOTS:
+            window_graphic(im, box, p["spot"])
+        y = 842 if p.get("image") or p.get("spot") in SPOTS else 470
+        y = text_block(d, LEFT, y, p["name"], 50, RIGHT - LEFT, INK, "Bold", 2)
+        y = text_block(d, LEFT, y + 4, price_line(data, p), 36, RIGHT - LEFT, ACCENT, "Medium", 1) + 14
+        for mark, items, color in (("장점", p["pros"], "#1f7a5c"), ("단점", p["cons"], "#b4432f")):
+            for item in items:
+                d.text((LEFT, y), mark, font=font(size, "Bold"), fill=color)
+                y = text_block(d, LEFT + 96, y, item, size, RIGHT - LEFT - 96, INK, "Regular", 2) + 4
+        if y <= BOTTOM:
+            return im
+    raise ValueError(f"'{p['name']}' 설명이 화면을 넘칩니다. 장단점을 줄여 주세요.")
 
 
 def table_slide(data):
@@ -186,10 +220,9 @@ def table_slide(data):
     return im
 
 
-def checklist_slide(data):
-    items = data.get("checklist") or []
+def checklist_slide(data, items, title="사기 전에 확인할 것"):
     im, d = base(data)
-    y = text_block(d, LEFT, 420, "사기 전에 확인할 것", 72, RIGHT - LEFT, INK, "Black", 2) + 50
+    y = text_block(d, LEFT, 420, title, 72, RIGHT - LEFT, INK, "Black", 2) + 50
     for item in items[:4]:
         d.rounded_rectangle((LEFT, y + 8, LEFT + 52, y + 60), 12, outline=NAVY, width=6)
         y = text_block(d, LEFT + 86, y, item, 48, RIGHT - LEFT - 86, INK, "Medium", 3) + 44
@@ -209,7 +242,7 @@ def build_slides(data, layout, base_dir):
     products = data["products"]
     slides = [(hook_slide(data, layout), 3.0)]
     if layout == "checklist" and data.get("checklist"):
-        slides.append((checklist_slide(data), 5.0))
+        slides.append((checklist_slide(data, data["checklist"]), 5.0))
     if layout == "compare":
         slides.append((table_slide(data), 6.0))
     ordered = list(enumerate(products, 1))
@@ -217,8 +250,12 @@ def build_slides(data, layout, base_dir):
         ordered.reverse()
     for n, p in ordered:
         badge = f"{n}위" if layout == "ranking" else f"후보 {n}"
-        slides.append((product_slide(data, p, base_dir, badge), 5.5))
-    slides.append((verdict_slide(data), 4.5))
+        if layout == "place":
+            badge = p.get("badge") or badge
+        slides.append((product_slide(data, p, base_dir, badge), 6.0 if layout == "place" else 5.5))
+    if data.get("cautions"):
+        slides.append((checklist_slide(data, data["cautions"], data.get("cautions_title", "주의할 점")), 5.0))
+    slides.append((verdict_slide(data), 4.0 if layout == "place" else 4.5))
     return slides
 
 
@@ -268,11 +305,14 @@ def render_video(slides, audio, out_path, work):
 
 
 def post_texts(data):
-    """(설명란, 고정댓글). 고지는 '더보기' 없이 보이도록 첫 줄에 둔다."""
+    """(설명란, 고정댓글). 1줄은 대가성 고지('더보기' 없이 보임), 설명란 2줄은 검색 키워드."""
     head = DISCLOSURE + (f" {AI_PERSON}" if data.get("ai_person") else "")
-    links = [f"{n}. {p['name']}\n{p['link']}" for n, p in enumerate(data["products"], 1)]
-    foot = f"가격은 {data['checked_date']} 기준이며 달라질 수 있습니다."
-    description = "\n\n".join([head, data["hook"], *links, foot, "#사도될까 #자취템 #생활용품비교"])
+    links = [f"{n}. {p['name']}\n{p['link']}" + (f"\n※ {p['option_note']}" if p.get("option_note") else "")
+             for n, p in enumerate(data["products"], 1)]
+    foot = f"가격은 {data['checked_date']} 확인 기준이며 변동될 수 있습니다."
+    keywords = " · ".join(data.get("keywords") or [])
+    first = f"{head}\n{keywords}" if keywords else head
+    description = "\n\n".join([first, data["hook"], *links, foot, "#사도될까 #자취템 #생활용품비교"])
     comment = "\n\n".join([head, *links, foot])
     return description + "\n", comment + "\n"
 

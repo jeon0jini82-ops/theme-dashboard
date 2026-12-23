@@ -35,6 +35,19 @@ def test_disclosure_is_first_line_of_both_texts():
     assert m.AI_PERSON in m.post_texts(data)[0].splitlines()[0]
 
 
+def test_keywords_on_second_line_and_option_note():
+    data = copy.deepcopy(SAMPLE)
+    data["keywords"] = ["문풍지", "방풍비닐"]
+    data["products"][0]["option_note"] = "1×20m 옵션 선택"
+    description, comment = m.post_texts(data)
+    assert description.splitlines()[:2] == [m.DISCLOSURE, "문풍지 · 방풍비닐"]
+    assert "1×20m 옵션 선택" in description and "1×20m 옵션 선택" in comment
+
+
+def test_price_shows_checked_date_and_may_change():
+    assert m.price_line(SAMPLE, SAMPLE["products"][0]) == "12,900원 · 2026-12-23 확인, 변동 가능"
+
+
 def test_music_without_license_rejected(tmp_path):
     src = tmp_path / "p.json"
     src.write_text(json.dumps(SAMPLE, ensure_ascii=False), encoding="utf-8")

@@ -25,7 +25,10 @@ python make_short.py sample.json --out output
 | `products` | 2~3개. `name`, `price`, `pros`(1~3), `cons`(1~2), `link`(파트너스 링크), `image`(선택, JSON 기준 상대 경로) |
 | `checklist` | 선택. `checklist` 레이아웃에서 최대 4개 |
 | `verdict` | 마지막 "이런 분께 추천" 문장 |
-| `layout` | 선택. `ranking`(JSON 순서가 순위), `compare`, `checklist`. 없으면 내용에 따라 정해짐 |
+| `layout` | 선택. `ranking`(JSON 순서가 순위), `compare`, `checklist`, `place`(용도·자리별, 순위 없음). 없으면 앞의 3종 중에서 정해짐 |
+| `cautions`, `cautions_title` | 선택. 결론 앞 주의점 화면(5초, 최대 4개) |
+| `keywords` | 선택. 설명란 둘째 줄 검색 키워드 |
+| `products[].badge`, `spot`, `option_note` | 선택. `place` 화면 라벨 / 이미지 대신 창문 그림(`gap`·`all`·`glass`) / 옵션 안내 |
 | `ai_person` | AI 가상인물이 추천하는 영상이면 `true` → `[가상인물 포함]` 병기 |
 
 `sample.json`의 상품과 링크는 가짜 예시입니다. 그대로 올리지 마세요.
