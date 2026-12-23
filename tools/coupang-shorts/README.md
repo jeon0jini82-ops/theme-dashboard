@@ -55,3 +55,6 @@ python motion.py products.json --out output/motion
 ```
 
 [HyperFrames](https://github.com/heygen-com/hyperframes)(Apache-2.0)와 GSAP(자체 무료 라이선스)를 씁니다. 원격 통계 전송은 끄고 실행합니다.
+
+- 음원 교체: `--music 파일 --music-license "출처·조건"` (음원이 영상보다 짧으면 뒤는 무음이 됩니다)
+- 대가성 고지: 기본은 모든 화면. `"disclosure_mode": "end"`는 마지막 화면에만 표시하며 `title`이 `[광고]`로 시작해야 합니다. 업로드 제목에 `title.txt`를 그대로 쓰세요.

@@ -1,7 +1,10 @@
 """모션그래픽 버전(HyperFrames): make_short.py와 같은 JSON → 30초 안팎의 MP4.
 
   npm install              (처음 한 번, 이 폴더에서)
-  python motion.py products.json --out output/ep1_motion
+  python motion.py products.json --out output/ep1_motion [--music bgm.mp3 --music-license "출처·조건"]
+
+대가성 고지: 기본은 모든 화면. JSON에 "disclosure_mode": "end"를 넣으면 마지막 화면에만 표시하며,
+이때는 공정위 심사지침에 따라 업로드 제목이 [광고]로 시작해야 합니다(title 키).
 """
 import argparse
 import html
@@ -84,7 +87,16 @@ def scene(i, start, dur, bg, body):
             f'<div class="wipe" style="position:absolute;inset:0;background:{bg}">{body}</div></section>')
 
 
-def build_html(data, base_dir, work):
+def check_disclosure(data):
+    mode = data.get("disclosure_mode", "all")
+    if mode not in ("all", "end"):
+        return ["disclosure_mode는 all 또는 end입니다"]
+    if mode == "end" and not str(data.get("title", "")).startswith("[광고]"):
+        return ["마지막 화면에만 고지하려면 'title'이 [광고]로 시작해야 합니다"]
+    return []
+
+
+def build_html(data, base_dir, work, audio_name="bgm.wav"):
     """(HTML, 전체 초, 확인용 시점 목록)."""
     scenes, js, starts = [], [], []
     t = 0.0
@@ -173,15 +185,18 @@ def build_html(data, base_dir, work):
 
     total = t
     disc = m.DISCLOSURE + (f" {m.AI_PERSON}" if data.get("ai_person") else "")
+    disc_start = starts[-1][0] if data.get("disclosure_mode") == "end" else 0
+    disc_box = (f'<div class="disc clip" data-start="{disc_start}" data-duration="{round(total - disc_start, 3)}" '
+                f'data-track-index="1">{esc(disc)}</div>')
     page = f"""<!doctype html>
 <html lang="ko"><head><meta charset="UTF-8"><meta name="viewport" content="width=1080, height=1920">
 <script src="gsap.min.js"></script><style>{CSS}</style></head><body>
 <div id="root" data-composition-id="main" data-start="0" data-duration="{total}" data-width="1080" data-height="1920">
 {"".join(scenes)}
-<div class="disc">{esc(disc)}</div>
+{disc_box}
 <div class="brand"><i>?</i>사도될까?</div>
 <div class="bar"><b id="prog"></b></div>
-<audio id="bgm" src="bgm.wav" data-start="0" data-duration="{total}" data-track-index="2" data-volume="1"></audio>
+<audio id="bgm" src="{audio_name}" data-start="0" data-duration="{total}" data-track-index="2" data-volume="1"></audio>
 </div>
 <script>
 const tl = gsap.timeline({{paused:true}});
@@ -201,23 +216,33 @@ def hyperframes(*args):
     subprocess.run([str(cli), *args], check=True, env=env)
 
 
-def build_project(json_path, out):
+def build_project(json_path, out, music=None, music_license=None):
     json_path, out = Path(json_path), Path(out).resolve()
     data = json.loads(json_path.read_text(encoding="utf-8-sig"))
-    errors = m.validate(data)
+    errors = m.validate(data) + check_disclosure(data)
+    if music and not music_license:
+        errors.append("--music을 쓰려면 --music-license에 출처·라이선스를 적어야 합니다")
     if errors:
         raise SystemExit("입력 오류:\n- " + "\n- ".join(errors))
     m.ensure_font()
     work = out / "project"
     work.mkdir(parents=True, exist_ok=True)
-    page, total, marks = build_html(data, json_path.parent, work)
+    audio_name = f"bgm{Path(music).suffix.lower()}" if music else "bgm.wav"
+    page, total, marks = build_html(data, json_path.parent, work, audio_name)
     (work / "index.html").write_text(page, encoding="utf-8")
     shutil.copyfile(m.FONT_PATH, work / "font.ttf")
     gsap = NODE / "gsap" / "dist" / "gsap.min.js"
     if not gsap.exists():
         raise SystemExit("먼저 이 폴더에서 'npm install'을 실행해 주세요.")
     shutil.copyfile(gsap, work / "gsap.min.js")
-    m.make_bgm(work / "bgm.wav", total, seed=len(data["hook"]))
+    if music:
+        shutil.copyfile(music, work / audio_name)
+    else:
+        m.make_bgm(work / audio_name, total, seed=len(data["hook"]))
+    note = f"외부 음원: {Path(music).name} / {music_license}" if music else "자체 합성음(외부 샘플 없음)"
+    (out / "audio_license.txt").write_text(note + "\n", encoding="utf-8")
+    if data.get("title"):
+        (out / "title.txt").write_text(data["title"] + "\n", encoding="utf-8")
     description, comment = m.post_texts(data)
     (out / "description.txt").write_text(description, encoding="utf-8")
     (out / "pinned_comment.txt").write_text(comment, encoding="utf-8")
@@ -228,8 +253,10 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("json_path")
     ap.add_argument("--out", default="output/motion")
+    ap.add_argument("--music")
+    ap.add_argument("--music-license")
     a = ap.parse_args(argv)
-    work, total, _ = build_project(a.json_path, a.out)
+    work, total, _ = build_project(a.json_path, a.out, a.music, a.music_license)
     video = work.parent / "short.mp4"
     hyperframes("render", str(work), "-o", str(video), "-q", "delivery")
     print(f"완료: {video} ({total}초)")

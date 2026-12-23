@@ -78,3 +78,12 @@ def test_motion_page_has_disclosure_and_timing(tmp_path):
     page, total, marks = motion.build_html(data, tmp_path, tmp_path)
     assert m.DISCLOSURE in page and 'data-composition-id="main"' in page
     assert total == 3 + 6 * 3 + 5 + 4 and len(marks) == 6
+
+
+def test_end_only_disclosure_needs_ad_title(tmp_path):
+    import motion
+    assert motion.check_disclosure(dict(SAMPLE, disclosure_mode="end"))
+    data = dict(SAMPLE, disclosure_mode="end", title="[광고] 제목")
+    assert motion.check_disclosure(data) == []
+    page, total, _ = motion.build_html(data, tmp_path, tmp_path)
+    assert f'class="disc clip" data-start="{total - 4}"' in page
