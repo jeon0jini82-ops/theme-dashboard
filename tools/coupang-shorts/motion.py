@@ -87,6 +87,17 @@ def scene(i, start, dur, bg, body):
             f'<div class="wipe" style="position:absolute;inset:0;background:{bg}">{body}</div></section>')
 
 
+MASCOT = {"hook": "01-thinking", "product": "02-compare", "caution": "03-caution", "verdict": "04-ok"}
+
+
+def mascot_files(data, base_dir):
+    """JSON의 "mascot": "폴더" → 화면 종류별 PNG 경로. 키가 없으면 빈 dict."""
+    if not data.get("mascot"):
+        return {}
+    folder = Path(base_dir) / data["mascot"]
+    return {kind: folder / f"check-cat-{name}-rgba.png" for kind, name in MASCOT.items()}
+
+
 def check_disclosure(data):
     mode = data.get("disclosure_mode", "all")
     if mode not in ("all", "end"):
@@ -100,6 +111,13 @@ def build_html(data, base_dir, work, audio_name="bgm.wav"):
     """(HTML, 전체 초, 확인용 시점 목록)."""
     scenes, js, starts = [], [], []
     t = 0.0
+    cats = mascot_files(data, base_dir)
+    for kind, src in cats.items():
+        shutil.copyfile(src, work / f"cat-{kind}.png")
+
+    def cat(kind, style):
+        """정지형 마스코트(움직임 없음)."""
+        return f'<img class="cat" src="cat-{kind}.png" style="{style}">' if cats else ""
 
     def add(dur, bg, body, anim):
         nonlocal t
@@ -119,7 +137,8 @@ def build_html(data, base_dir, work, audio_name="bgm.wav"):
         f'<div class="blob" style="right:-180px;top:380px;width:520px;height:520px;background:#FFF7E8;opacity:.55"></div>{wind}'
         f'<div class="abs" style="top:440px"><span class="tag">{esc(data.get("tag", "새는 자리별 비교"))}</span></div>'
         f'<div class="abs big" style="top:560px">{words}</div>'
-        f'<div class="abs hookwin" style="top:1120px;text-align:center">{window_svg("gap", "h")}</div>',
+        f'<div class="abs hookwin" style="top:1120px;text-align:{"left" if cats else "center"};transform-origin:{"left" if cats else "center"} top">{window_svg("gap", "h")}</div>'
+        + cat("hook", "position:absolute;left:600px;top:1060px;width:380px"),
         lambda i, s: [
             f'tl.fromTo("#s{i} .tag",{{scale:0}},{{scale:1,duration:.3,ease:"back.out(2)"}},{s});',
             f'tl.fromTo("#s{i} .big span",{{y:70,opacity:0}},{{y:0,opacity:1,duration:.35,ease:"back.out(1.8)",stagger:.11}},{s + .05});',
@@ -145,7 +164,7 @@ def build_html(data, base_dir, work, audio_name="bgm.wav"):
                        for label, value in (split_row(x, k) for k, x in enumerate(p["pros"])))
         warns = "<br>".join(esc(c) for c in p["cons"])
         body = (f'<div class="abs" style="top:396px"><span class="tag">{esc(p.get("badge") or f"후보 {n + 1}")}</span></div>'
-                f'<div class="abs card" style="top:484px;height:312px;padding-top:13px;text-align:center">{art}</div>'
+                f'<div class="abs card" style="top:484px;height:312px;padding-top:13px;text-align:center;{"display:flex;justify-content:center;gap:30px" if cats else ""}">{art}{cat("product", "width:286px;height:286px")}</div>'
                 f'<div class="abs" style="top:818px"><div class="name">{esc(p["name"])}</div>'
                 f'<div class="price"><span>{esc(price)}</span><small>{esc(data["checked_date"])} 확인, 변동 가능</small></div>'
                 f'{rows}<div class="card row warn"><em>주의</em><div>{warns}</div></div></div>')
@@ -165,7 +184,7 @@ def build_html(data, base_dir, work, audio_name="bgm.wav"):
         items = "".join(f'<div class="card check"><i>✓</i><div>{esc(c)}</div></div>' for c in data["cautions"][:4])
         add(5.0, "#75DCC3",
             f'<div class="abs big" style="top:440px;font-size:86px">{esc(data.get("cautions_title", "주의할 점"))}</div>'
-            f'<div class="abs" style="top:575px">{items}</div>',
+            f'<div class="abs" style="top:575px">{items}</div>' + cat("caution", "position:absolute;left:560px;top:1090px;width:380px"),
             lambda i, s: [
                 f'tl.fromTo("#s{i} .big",{{y:-60,opacity:0}},{{y:0,opacity:1,duration:.35}},{s + .15});',
                 f'tl.fromTo("#s{i} .check",{{x:-960}},{{x:0,duration:.4,ease:"back.out(1.3)",stagger:.45}},{s + .4});',
@@ -177,7 +196,7 @@ def build_html(data, base_dir, work, audio_name="bgm.wav"):
     add(4.0, "#FFD95A",
         f'<div class="abs" style="top:450px"><span class="tag">이런 분께 추천</span></div>'
         f'<div class="abs big" style="top:575px;font-size:72px;line-height:1.45">{words}</div>'
-        f'<div class="abs card cta" style="top:1250px;padding:30px;text-align:center;font-size:42px;font-weight:800">상품명은 고정 댓글에서 확인하세요</div>',
+        f'<div class="abs card cta" style="top:1250px;padding:30px;text-align:center;font-size:42px;font-weight:800">상품명은 고정 댓글에서 확인하세요</div>' + cat("verdict", "position:absolute;left:560px;top:890px;width:340px"),
         lambda i, s: [
             f'tl.fromTo("#s{i} .big span",{{y:40,opacity:0}},{{y:0,opacity:1,duration:.25,stagger:.07}},{s + .3});',
             f'tl.fromTo("#s{i} .cta",{{y:200,opacity:0}},{{y:0,opacity:1,duration:.45,ease:"back.out(1.6)"}},{s + 1.5});',
@@ -220,6 +239,7 @@ def build_project(json_path, out, music=None, music_license=None):
     json_path, out = Path(json_path), Path(out).resolve()
     data = json.loads(json_path.read_text(encoding="utf-8-sig"))
     errors = m.validate(data) + check_disclosure(data)
+    errors += [f"마스코트 파일 없음: {f}" for f in mascot_files(data, json_path.parent).values() if not f.exists()]
     if music and not music_license:
         errors.append("--music을 쓰려면 --music-license에 출처·라이선스를 적어야 합니다")
     if errors:

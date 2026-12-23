@@ -87,3 +87,15 @@ def test_end_only_disclosure_needs_ad_title(tmp_path):
     assert motion.check_disclosure(data) == []
     page, total, _ = motion.build_html(data, tmp_path, tmp_path)
     assert f'class="disc clip" data-start="{total - 4}"' in page
+
+
+def test_mascot_is_optional(tmp_path):
+    import motion
+    page, *_ = motion.build_html(SAMPLE, tmp_path, tmp_path)
+    assert 'class="cat"' not in page
+    (tmp_path / "cats").mkdir()
+    data = dict(SAMPLE, mascot="cats")
+    for f in motion.mascot_files(data, tmp_path).values():
+        f.write_bytes(b"png")
+    page, *_ = motion.build_html(data, tmp_path, tmp_path)
+    assert 'src="cat-hook.png"' in page and 'src="cat-verdict.png"' in page

@@ -58,3 +58,4 @@ python motion.py products.json --out output/motion
 
 - 음원 교체: `--music 파일 --music-license "출처·조건"` (음원이 영상보다 짧으면 뒤는 무음이 됩니다)
 - 대가성 고지: 기본은 모든 화면. `"disclosure_mode": "end"`는 마지막 화면에만 표시하며 `title`이 `[광고]`로 시작해야 합니다. 업로드 제목에 `title.txt`를 그대로 쓰세요.
+- 마스코트(정지형): `"mascot": "폴더"`(JSON 기준 경로)에 `check-cat-01-thinking/02-compare/03-caution/04-ok-rgba.png` 4장을 두면 후크·상품·주의점·결론 화면에 얹습니다. 모션그래픽 버전에만 적용됩니다.
