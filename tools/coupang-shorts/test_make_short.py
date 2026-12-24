@@ -99,3 +99,11 @@ def test_mascot_is_optional(tmp_path):
         f.write_bytes(b"png")
     page, *_ = motion.build_html(data, tmp_path, tmp_path)
     assert 'src="cat-hook.png"' in page and 'src="cat-verdict.png"' in page
+
+
+def test_hook_window_only_for_window_topics(tmp_path):
+    import motion
+    plain = dict(SAMPLE, products=[dict(p, spot=None, pros=["방식(가열식) — 끓임"]) for p in SAMPLE["products"]])
+    page, *_ = motion.build_html(plain, tmp_path, tmp_path)
+    assert 'class="abs hookwin"' not in page and "새는 자리별 비교" not in page
+    assert "<em>방식</em>" in page

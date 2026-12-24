@@ -47,7 +47,7 @@ html,body{width:1080px;height:1920px;overflow:hidden;background:#FFF7E8}
 .check i{flex:none;width:66px;height:66px;border-radius:18px;background:#75DCC3;font-style:normal;text-align:center;line-height:64px;font-size:44px;font-weight:900}
 """
 
-ROW_LABELS = ("막는 자리", "자취방", "규격")
+ROW_LABELS = ("막는 자리", "방식", "자취방", "규격")
 
 
 def esc(text):
@@ -129,16 +129,19 @@ def build_html(data, base_dir, work, audio_name="bgm.wav"):
         js.extend(anim(i, t))
         t = round(t + dur, 3)
 
-    # 1) 후크: 창문과 찬바람, 단어가 하나씩
+    # 1) 후크: 단어가 하나씩. 창문·찬바람은 창문 자리(spot)를 다루는 편에만
+    window = any(p.get("spot") in m.SPOTS for p in data["products"])
+    tag = data.get("tag") or ("새는 자리별 비교" if window else "")
     words = "".join(f"<span>{esc(w)}</span>" for w in data["hook"].split())
     wind = "".join(f'<div class="wind" style="position:absolute;left:-360px;top:{y}px;width:{w}px;height:16px;border-radius:8px;background:#77BDF2"></div>'
-                   for y, w in ((1150, 300), (1245, 210), (1340, 340), (1435, 250)))
+                   for y, w in ((1150, 300), (1245, 210), (1340, 340), (1435, 250))) if window else ""
+    head = f'<div class="abs" style="top:440px"><span class="tag">{esc(tag)}</span></div>' if tag else ""
+    art = (f'<div class="abs hookwin" style="top:1120px;text-align:{"left" if cats else "center"};'
+           f'transform-origin:{"left" if cats else "center"} top">{window_svg("gap", "h")}</div>') if window else ""
+    hook_cat = cat("hook", f"position:absolute;left:{600 if window else 290}px;top:{1060 if window else 1140}px;width:{380 if window else 370}px")
+    blob = '<div class="blob" style="right:-180px;top:380px;width:520px;height:520px;background:#FFF7E8;opacity:.55"></div>'
     add(3.0, "#FFD95A",
-        f'<div class="blob" style="right:-180px;top:380px;width:520px;height:520px;background:#FFF7E8;opacity:.55"></div>{wind}'
-        f'<div class="abs" style="top:440px"><span class="tag">{esc(data.get("tag", "새는 자리별 비교"))}</span></div>'
-        f'<div class="abs big" style="top:560px">{words}</div>'
-        f'<div class="abs hookwin" style="top:1120px;text-align:{"left" if cats else "center"};transform-origin:{"left" if cats else "center"} top">{window_svg("gap", "h")}</div>'
-        + cat("hook", "position:absolute;left:600px;top:1060px;width:380px"),
+        f'{blob}{wind}{head}<div class="abs big" style="top:560px">{words}</div>{art}{hook_cat}',
         lambda i, s: [
             f'tl.fromTo("#s{i} .tag",{{scale:0}},{{scale:1,duration:.3,ease:"back.out(2)"}},{s});',
             f'tl.fromTo("#s{i} .big span",{{y:70,opacity:0}},{{y:0,opacity:1,duration:.35,ease:"back.out(1.8)",stagger:.11}},{s + .05});',
@@ -196,7 +199,7 @@ def build_html(data, base_dir, work, audio_name="bgm.wav"):
     add(4.0, "#FFD95A",
         f'<div class="abs" style="top:450px"><span class="tag">이런 분께 추천</span></div>'
         f'<div class="abs big" style="top:575px;font-size:72px;line-height:1.45">{words}</div>'
-        f'<div class="abs card cta" style="top:1250px;padding:30px;text-align:center;font-size:42px;font-weight:800">상품명은 고정 댓글에서 확인하세요</div>' + cat("verdict", "position:absolute;left:560px;top:890px;width:340px"),
+        f'<div class="abs card cta" style="top:1250px;padding:30px;text-align:center;font-size:42px;font-weight:800">상품명은 고정 댓글에서 확인하세요</div>' + cat("verdict", "position:absolute;left:720px;top:372px;width:200px"),
         lambda i, s: [
             f'tl.fromTo("#s{i} .big span",{{y:40,opacity:0}},{{y:0,opacity:1,duration:.25,stagger:.07}},{s + .3});',
             f'tl.fromTo("#s{i} .cta",{{y:200,opacity:0}},{{y:0,opacity:1,duration:.45,ease:"back.out(1.6)"}},{s + 1.5});',
