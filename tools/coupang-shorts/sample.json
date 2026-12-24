@@ -1,0 +1,29 @@
+{
+  "hook": "원룸 결로, 제습기 말고 뭐부터?",
+  "checked_date": "2026-12-23",
+  "checklist": ["창문 크기와 놓을 자리", "전기를 쓰는지 여부", "교체·세척 주기"],
+  "products": [
+    {
+      "name": "예시 상품 A (실제 상품으로 교체)",
+      "price": 12900,
+      "pros": ["설치가 간단함", "전기를 쓰지 않음"],
+      "cons": ["리필 교체 필요"],
+      "link": "https://link.coupang.com/a/EXAMPLE1"
+    },
+    {
+      "name": "예시 상품 B (실제 상품으로 교체)",
+      "price": 8900,
+      "pros": ["가격 부담이 적음", "좁은 틈에 놓기 좋음"],
+      "cons": ["흡습량이 작음"],
+      "link": "https://link.coupang.com/a/EXAMPLE2"
+    },
+    {
+      "name": "예시 상품 C (실제 상품으로 교체)",
+      "price": 39000,
+      "pros": ["넓은 공간에 사용 가능"],
+      "cons": ["전기요금 발생", "작동 소음"],
+      "link": "https://link.coupang.com/a/EXAMPLE3"
+    }
+  ],
+  "verdict": "전기료가 걱정이면 A나 B, 빨래를 실내에서 말리면 C"
+}
